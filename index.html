@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Datos Curiosos de Fútbol</title>
+    <style>
+        :root {
+            --bg-color: #1e293b;
+            --box-color: #0f172a;
+            --text-light: #f8fafc;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            color: var(--text-light);
+        }
+
+        h1 {
+            margin-bottom: 20px;
+            font-size: 2rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            text-align: center;
+        }
+
+        /* Contenedor del dispensador */
+        .dispenser-container {
+            position: relative;
+            width: 320px;
+            height: 400px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* La caja desde donde salen los papeles */
+        .box {
+            width: 280px;
+            height: 100px;
+            background-color: var(--box-color);
+            border-radius: 10px 10px 5px 5px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-bottom: 8px solid #1e293b;
+        }
+
+        .slot {
+            width: 220px;
+            height: 12px;
+            background-color: #020617;
+            border-radius: 10px;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.8);
+        }
+
+        /* Zona donde caen/se muestran los papeles */
+        .paper-zone {
+            position: relative;
+            width: 100%;
+            height: 300px;
+            perspective: 1000px;
+        }
+
+        /* El papel que se puede jalar */
+        .paper {
+            position: absolute;
+            top: -10px; /* Sale desde la ranura */
+            left: 50%;
+            transform: translateX(-50%);
+            width: 200px;
+            height: 250px;
+            cursor: grab;
+            transition: transform 0.1s ease, opacity 0.5s ease;
+            transform-origin: top center;
+            z-index: 5;
+            box-shadow: 0 8px 15px rgba(0,0,0,0.3);
+            border-radius: 0 0 8px 8px;
+        }
+
+        .paper:active {
+            cursor: grabbing;
+        }
+
+        /* Parte de color (frente inicial) */
+        .paper-color {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 0 0 8px 8px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: 20px;
+            box-sizing: border-box;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: rgba(255,255,255,0.9);
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+            transition: transform 0.6s ease;
+            backface-visibility: hidden;
+        }
+
+        /* Parte blanca (reverso con el dato) */
+        .paper-info {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-color: #ffffff;
+            color: #1e293b;
+            border-radius: 0 0 8px 8px;
+            padding: 20px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            font-size: 0.95rem;
+            line-height: 1.4;
+            transform: rotateY(180deg);
+            transition: transform 0.6s ease;
+            backface-visibility: hidden;
+            border: 2px solid #e2e8f0;
+        }
+
+        /* Estado revelado (Giro para mostrar el dato) */
+        .paper.revealed .paper-color {
+            transform: rotateY(180deg);
+        }
+
+        .paper.revealed .paper-info {
+            transform: rotateY(360deg);
+        }
+
+        /* Animación para cuando el papel viejo desaparece volando hacia abajo */
+        .paper.discarded {
+            transform: translate(-50%, 350px) rotate(15deg) scale(0.9) !important;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* Animación de entrada para el nuevo papel */
+        .paper.incoming {
+            animation: emerge 0.5s ease-out forwards;
+        }
+
+        @keyframes emerge {
+            0% {
+                transform: translate(-50%, -60px) scaleY(0.1);
+                opacity: 0;
+            }
+            100% {
+                transform: translate(-50%, 0) scaleY(1);
+                opacity: 1;
+            }
+        }
+
+        .counter {
+            margin-top: 20px;
+            font-size: 0.9rem;
+            color: #94a3b8;
+        }
+
+        /* Estilos decorativos para el botón de reinicio */
+        .btn-reset {
+            margin-top: 15px;
+            padding: 10px 20px;
+            background-color: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            display: none;
+            transition: background 0.3s;
+        }
+        .btn-reset:hover {
+            background-color: #2563eb;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>¡Tira del papel para un dato futbolero!</h1>
+    
+    <div class="dispenser-container">
+        <div class="box">
+            <div class="slot"></div>
+        </div>
+        
+        <div class="paper-zone" id="paperZone">
+            </div>
+    </div>
+
+    <div class="counter" id="counter">Datos vistos: 0 / 0</div>
+    <button class="btn-reset" id="btnReset" onclick="resetGame()">Reiniciar Datos</button>
+
+    <script>
+        // Banco de datos curiosos de fútbol
+        const totalFacts = [
+            "El primer Mundial de la historia (Uruguay 1930) se jugó enteramente en una sola ciudad: Montevideo.",
+            "El gol más rápido de la historia de los Mundiales lo anotó Hakan Sükür de Turquía a los 11 segundos en 2002.",
+            "Antes de adoptar sus icónicos colores blanco y negro, la Juventus de Italia jugaba con camiseta de color rosa.",
+            "El club más antiguo del mundo es el Sheffield FC de Inglaterra, fundado en el año 1857.",
+            "En el Mundial de Suecia 1958, Pelé ganó la copa del mundo teniendo apenas 17 años de edad.",
+            "La final del Mundial de Maracaná en 1950 ostenta el récord de asistencia con casi 200,000 espectadores.",
+            "El partido con más goles en un Mundial fue un Austria 7-5 Suiza en el torneo de Suiza 1954.",
+            "Cristiano Ronaldo es el máximo goleador histórico de las selecciones nacionales de fútbol.",
+            "El escudo del Nottingham Forest tiene un árbol debido a su cercanía histórica con el bosque de Robin Hood.",
+            "Zinedine Zidane nunca fue atrapado en posición adelantada (fuera de juego) durante toda su carrera en la Champions League."
+        ];
+
+        // Copia para ir gastando los datos y que no se repitan
+        let availableFacts = [...totalFacts];
+        
+        // Paleta de colores llamativos para los papeles
+        const colors = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'];
+        
+        const paperZone = document.getElementById('paperZone');
+        const counterText = document.getElementById('counter');
+        const btnReset = document.getElementById('btnReset');
+
+        let isDragging = false;
+        let startY = 0;
+        let currentPaper = null;
+
+        function updateCounter() {
+            const vistos = totalFacts.length - availableFacts.length;
+            counterText.innerText = `Datos vistos: ${vistos} / ${totalFacts.length}`;
+        }
+
+        function createNewPaper() {
+            if (availableFacts.length === 0) {
+                paperZone.innerHTML = "<div style='text-align:center; margin-top:50px; font-weight:bold;'>¡Te has acabado todos los datos!</div>";
+                btnReset.style.display = 'block';
+                return;
+            }
+
+            // Seleccionar dato aleatorio sin repetir
+            const randomIndex = Math.floor(Math.random() * availableFacts.length);
+            const fact = availableFacts.splice(randomIndex, 1)[0];
+            
+            // Seleccionar color aleatorio
+            const randomColor = colors[Math.floor(Math.random() * colors.length)];
+
+            // Crear estructura del papel
+            const paper = document.createElement('div');
+            paper.className = 'paper incoming';
+            
+            // Guardar el estado interno del papel
+            paper.dataset.revealed = "false";
+
+            paper.innerHTML = `
+                <div class="paper-color" style="background-color: ${randomColor}">¡TÍRAME!</div>
+                <div class="paper-info">
+                    <p>${fact}</p>
+                    <small style="color: #64748b; font-size:0.75rem; margin-top:10px;">(Haz clic/Desliza abajo de nuevo para quitar)</small>
+                </div>
+            `;
+
+            // Eventos para interactuar tanto en PC (Mouse) como en Móviles (Touch)
+            paper.addEventListener('mousedown', startPull);
+            paper.addEventListener('touchstart', startPull, {passive: true});
+
+            paperZone.appendChild(paper);
+            currentPaper = paper;
+            
+            updateCounter();
+
+            // Quitar clase de animación de entrada tras terminar
+            setTimeout(() => paper.classList.remove('incoming'), 500);
+        }
+
+        function startPull(e) {
+            isDragging = true;
+            startY = e.pageY || e.touches[0].pageY;
+            
+            document.addEventListener('mousemove', quantitativePull);
+            document.addEventListener('touchmove', quantitativePull, {passive: false});
+            document.addEventListener('mouseup', endPull);
+            document.addEventListener('touchend', endPull);
+        }
+
+        function quantitativePull(e) {
+            if (!isDragging || !currentPaper) return;
+            
+            const currentY = e.pageY || e.touches[0].pageY;
+            const deltaY = currentY - startY;
+
+            // Solo permitimos jalar hacia abajo
+            if (deltaY > 0 && deltaY < 180) {
+                currentPaper.style.transform = `translateX(-50%) translateY(${deltaY}px)`;
+                
+                // Si se jala lo suficiente (más de 60px), se activa el giro automáticamente
+                if (deltaY > 60 && currentPaper.dataset.revealed === "false") {
+                    currentPaper.classList.add('revealed');
+                    currentPaper.dataset.revealed = "true";
+                }
+            }
+            
+            // Si ya está revelado y se jala extremadamente abajo (más de 140px), se suelta solo
+            if (deltaY > 140 && currentPaper.dataset.revealed === "true") {
+                endPull(e);
+            }
+        }
+
+        function endPull(e) {
+            if (!isDragging || !currentPaper) return;
+            isDragging = false;
+
+            document.removeEventListener('mousemove', quantitativePull);
+            document.removeEventListener('touchmove', quantitativePull);
+            
+            const currentY = e.pageY || (e.changedTouches ? e.changedTouches[0].pageY : startY);
+            const deltaY = currentY - startY;
+
+            // Lógica de descarte: si ya estaba revelado y se volvió a interactuar, o se jaló muy fuerte
+            if (currentPaper.dataset.revealed === "true" && deltaY > 40) {
+                discardPaper();
+            } else if (deltaY > 60) {
+                // Se reveló pero se queda estático para leer
+                currentPaper.style.transform = `translateX(-50%) translateY(40px)`;
+            } else {
+                // Si no se jaló lo suficiente, regresa a su posición original
+                currentPaper.style.transform = `translateX(-50%) translateY(0px)`;
+                if(currentPaper.dataset.revealed === "false") {
+                    currentPaper.classList.remove('revealed');
+                }
+            }
+        }
+
+        function discardPaper() {
+            const paperToDiscard = currentPaper;
+            paperToDiscard.classList.add('discarded');
+            currentPaper = null;
+
+            // Esperar a que termine la animación de caída antes de borrarlo y crear el nuevo
+            setTimeout(() => {
+                paperToDiscard.remove();
+                createNewPaper();
+            }, 500);
+        }
+
+        function resetGame() {
+            availableFacts = [...totalFacts];
+            btnReset.style.display = 'none';
+            paperZone.innerHTML = "";
+            createNewPaper();
+        }
+
+        // Inicializar el primer papel al cargar la página
+        createNewPaper();
+    </script>
+</body>
+</html>
